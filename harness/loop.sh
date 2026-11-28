@@ -20,9 +20,11 @@
 #
 # usage:  harness/loop.sh
 # env:    AGENT_CLI=claude|codex|cursor|mock   MAX_ITERS=40   MAX_ATTEMPTS=3   CLEAN_EVERY=3
-#         MODEL_PLANNER, MODEL_WORKER, MODEL_EVALUATOR, MODEL_CLEANER
-#         Defaults: planner and evaluator grok-4.7, worker and cleaner composer-2.5.
-#         Those are Cursor-pool models. Claude runs map them back to sonnet and Haiku.
+#         Model ids are resolved in harness/agent.sh for the active CLI.
+#         CLAUDE_MODEL_<ROLE>, CURSOR_MODEL_<ROLE>, and CODEX_MODEL_<ROLE> are
+#         per CLI. MODEL_<ROLE> applies only when the id belongs to that CLI.
+#         Claude defaults are sonnet and haiku. Cursor defaults are grok-4.7
+#         and composer-2.5. Codex omits --model unless given one of its ids.
 #         A usage-limit message sleeps until the reset time and retries the same
 #         role. That wait does not count as a failed attempt.
 #         JEV_GATE=on|off (default on when TYPESAFE_API_KEY is set)
@@ -36,15 +38,13 @@ export FACTORY="$PWD/.factory"
 B="$FACTORY/board"
 MAIN="${MAIN_BRANCH:-$(git symbolic-ref --short HEAD)}"
 MAX_ITERS="${MAX_ITERS:-40}"; MAX_ATTEMPTS="${MAX_ATTEMPTS:-3}"; CLEAN_EVERY="${CLEAN_EVERY:-3}"
-# Strong model plans and judges. Cheap model writes code and does small cleanups.
-# grok-4.7 is the Sonnet-class model on Cursor's included pool. composer-2.5 is
-# the cheap coder in that same pool. Grok 4.5 is billed at the same rate as 4.7.
-# An explicit MODEL_* in the environment still wins.
-: "${MODEL_PLANNER:=grok-4.7}"
-: "${MODEL_EVALUATOR:=grok-4.7}"
-: "${MODEL_WORKER:=composer-2.5}"
-: "${MODEL_CLEANER:=composer-2.5}"
+# Model ids stay in the environment the operator exported. Defaults differ by
+# CLI, so this file does not assign them. harness/agent.sh picks the id for
+# the active AGENT_CLI and strips these variables before it execs the CLI.
 export MODEL_PLANNER MODEL_EVALUATOR MODEL_WORKER MODEL_CLEANER
+export CLAUDE_MODEL_PLANNER CLAUDE_MODEL_EVALUATOR CLAUDE_MODEL_WORKER CLAUDE_MODEL_CLEANER
+export CURSOR_MODEL_PLANNER CURSOR_MODEL_EVALUATOR CURSOR_MODEL_WORKER CURSOR_MODEL_CLEANER
+export CODEX_MODEL_PLANNER CODEX_MODEL_EVALUATOR CODEX_MODEL_WORKER CODEX_MODEL_CLEANER
 mkdir -p "$B"/{todo,doing,done,blocked} "$FACTORY"/{handoffs,reviews,logs}
 
 log()       { echo "[$(date '+%F %T')] $*" | tee -a "$FACTORY/logs/loop.log"; }

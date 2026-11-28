@@ -1,10 +1,10 @@
 # This repo is the kit. A clone should contain the loop, the skills, and a blank
 # spec form — not a product spec, the live board, or local secrets.
 #
-# Allowlist: markdown, the license, harness/, scripts/, acceptance tests, and
-# the skill symlinks. Everything else stays untracked until you decide a product
-# belongs in this tree. The blocks at the bottom stay ignored even after that
-# allowlist is narrowed.
+# Allowlist: markdown, the license, harness/, scripts/, acceptance tests,
+# harness self-tests, the skill symlinks, and common source files. Everything
+# else stays untracked until you decide a product belongs in this tree. The
+# blocks at the bottom stay ignored even after that allowlist is narrowed.
 
 *
 !*/
@@ -25,7 +25,29 @@
 # not only markdown, so the tamper check can see edits.
 !/tests/acceptance/**
 
-# When a product lives in this tree, un-ignore only its source.
+# Kit regressions (model selection, this allowlist, shellcheck).
+!/tests/harness/**
+
+# Source the loop can commit. git add -A skips ignored paths, so a missing
+# extension here drops that language. Python, Go, Rust, TypeScript, and
+# JavaScript stay tracked. Manifests (package.json, pyproject.toml, go.mod,
+# Cargo.toml, and the rest) stay ignored until a fork un-ignores them.
+!*.py
+!**/*.py
+!*.go
+!**/*.go
+!*.rs
+!**/*.rs
+!*.ts
+!**/*.ts
+!*.tsx
+!**/*.tsx
+!*.js
+!**/*.js
+!*.jsx
+!**/*.jsx
+
+# When a product lives in this tree, un-ignore its manifests and other files.
 # Example for a TypeScript + Vite app:
 # !/package.json
 # !/package-lock.json
