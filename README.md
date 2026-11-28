@@ -108,10 +108,24 @@ If a mistake would be catastrophic, or the step is mechanical, it belongs in bas
 
 1. One rules file. Codex and Cursor read `AGENTS.md`. `CLAUDE.md` contains only `@AGENTS.md`, which Claude Code imports.
 2. One skills folder. `.agents/skills/` is the source of truth. Setup symlinks it for interactive sessions. The loop does not depend on that: every prompt says to read `.agents/skills/<role>/SKILL.md`.
-3. One adapter. `harness/agent.sh` is the only file that names a vendor CLI. Switch with `AGENT_CLI=claude|codex|cursor|mock`. Per-role models are `MODEL_PLANNER`, `MODEL_WORKER`, `MODEL_EVALUATOR`, and `MODEL_CLEANER`.
+3. One adapter. `harness/agent.sh` is the only file that names a vendor CLI. Switch with `AGENT_CLI=claude|codex|cursor|mock`. Model selection follows that CLI.
 4. State is files plus git. The board is `.factory/` (gitignored). Stop a run, change `AGENT_CLI`, and continue. Nothing the loop needs lives in a vendor session.
 
-On Cursor, the planner and evaluator default to `grok-4.7` and the worker and cleaner default to `composer-2.5`. A Claude run maps those to `sonnet` and `claude-4.5-haiku`. Codex ignores those ids and uses its own default. Set `MODEL_<ROLE>` to override.
+Model selection is per CLI. `CLAUDE_MODEL_<ROLE>`, `CURSOR_MODEL_<ROLE>`, and `CODEX_MODEL_<ROLE>` set the model for that CLI. `<ROLE>` is `PLANNER`, `WORKER`, `EVALUATOR`, or `CLEANER`. A Claude run reads `CLAUDE_MODEL_*`. A Cursor run reads `CURSOR_MODEL_*`. A Codex run reads `CODEX_MODEL_*`.
+
+`MODEL_<ROLE>` is a shared override. The adapter uses it when the id belongs to the active CLI. A known id from another CLI is translated to the counterpart for this CLI:
+
+| Exported id | Claude receives | Cursor receives |
+|---|---|---|
+| `grok-4.7` | `sonnet` | `grok-4.7` |
+| `composer-2.5` | `haiku` | `composer-2.5` |
+| `grok-4.5` | `haiku` | `grok-4.5` |
+| `sonnet`, `opus` | the same alias | `grok-4.7` |
+| `haiku` | `haiku` | `composer-2.5` |
+
+`sonnet` and `haiku` are aliases Claude Code accepts. A namespaced value is chosen first and then adapted the same way, so a Cursor id in `CLAUDE_MODEL_*` becomes the Claude alias above. Any other id from a known family (`grok-*`, `composer-*`, `claude-*`, the aliases above, `gpt-*`, `codex-*`, and `o1`-style ids) is replaced by that role's default on the active CLI. An id outside those families is passed through. Codex keeps its own family. For any other family, Codex omits `--model` and uses its own default.
+
+With nothing set, Claude uses `sonnet` for the planner and evaluator and `haiku` for the worker and cleaner. Cursor uses `grok-4.7` and `composer-2.5` for those roles. Export the per-CLI variables, then change `AGENT_CLI` in the same shell. Each run uses the variables for the CLI it starts.
 
 CLI flags change often. If a run dies instantly, open `.factory/logs/`, check `<cli> --help`, and fix the matching line in `harness/agent.sh`.
 
@@ -133,7 +147,7 @@ Protected paths are `scripts/verify.sh`, `tests/acceptance/`, and `scripts/verif
 
 Project commands live in `scripts/verify.checks`, one per line. Blank lines and `#` comments are ignored. Copy `scripts/verify.checks.example` and uncomment a stack, or write your own. Commit that file on the base branch before the loop starts, so task branches cannot replace it. An unknown base ref is an error. The tamper check does not silently skip.
 
-Human-written acceptance tests belong in `tests/acceptance/`. See `tests/acceptance/README.md`. The kit ships no product tests.
+Human-written acceptance tests belong in `tests/acceptance/`. See `tests/acceptance/README.md`. The kit ships no product tests. Harness regressions (model selection, the source allowlist, and shellcheck) live in `tests/harness/check.sh`. Run `bash tests/harness/check.sh` from the repo root. `shellcheck` has to be on `PATH`.
 
 ## What stays out of git
 
@@ -143,7 +157,7 @@ Human-written acceptance tests belong in `tests/acceptance/`. See `tests/accepta
 | `.factory/` | Tasks, handoffs, reviews, logs, and progress. The loop recreates the board. |
 | `.env` | Local secrets and machine-specific variables. `.env.example` lists names only. |
 
-The ignore file is an allowlist: markdown, `LICENSE`, `harness/`, `scripts/`, `tests/acceptance/`, and the skill symlinks are tracked. Everything else is not, until you un-ignore the files a product needs. A commented TypeScript + Vite example is in `.gitignore`. Keep `.env`, `.factory/`, and `/SPEC.md` ignored.
+The ignore file is an allowlist. Markdown, `LICENSE`, `harness/`, `scripts/`, `tests/acceptance/`, `tests/harness/`, and the skill symlinks are tracked. Common source is tracked too, so `git add -A` keeps Python (`.py`), Go (`.go`), Rust (`.rs`), TypeScript (`.ts`, `.tsx`), and JavaScript (`.js`, `.jsx`). Manifests such as `package.json`, `pyproject.toml`, `go.mod`, and `Cargo.toml` stay untracked until you un-ignore them. A commented TypeScript + Vite example is in `.gitignore`. `.env`, `.factory/`, `/SPEC.md`, virtualenvs, `__pycache__/`, `node_modules/`, and `dist/` stay ignored.
 
 ## Steering while it runs
 
@@ -193,6 +207,7 @@ harness/setup.sh  reset.sh        seed the spec and the board; wipe the board
 scripts/verify.sh                 tamper check plus the stack hook
 scripts/verify.checks.example    commented TypeScript + Vite, Python, Go, and Rust checks
 tests/acceptance/                 protected human-written tests (none shipped)
+tests/harness/check.sh            kit regressions, including shellcheck
 .factory/                         runtime board (gitignored)
 ```
 
